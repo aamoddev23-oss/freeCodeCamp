@@ -128,15 +128,27 @@ const SuperBlockIntroductionPage = (props: SuperBlockProps) => {
     initializeExpandedState();
     props.tryToShowDonationModal();
 
-    setTimeout(() => {
-      configureAnchors({ offset: -40, scrollDuration: 400 });
+    // Delay anchor configuration to ensure proper scroll restoration
+    const configureScrolling = setTimeout(() => {
+      // Check if there's a hash in the URL and allow immediate navigation to that element
+      const hasHash = props.location.hash;
+      const scrollDuration = hasHash ? 0 : 400;
+      configureAnchors({ offset: -40, scrollDuration });
+
+      // If there's a hash, navigate to it after a brief delay to ensure the element is rendered
+      if (hasHash) {
+        setTimeout(() => {
+          configureAnchors({ offset: -40, scrollDuration: 400 });
+        }, 100);
+      }
     }, 0);
 
     return () => {
+      clearTimeout(configureScrolling);
       configureAnchors({ offset: -40, scrollDuration: 0 });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [props.location.hash]);
 
   const {
     data: {
@@ -187,10 +199,14 @@ const SuperBlockIntroductionPage = (props: SuperBlockProps) => {
       return location.state.breadcrumbBlockClick;
     }
 
-    // if the URL includes a hash
+    // if the URL includes a hash, prioritize this over other logic
     if (location.hash) {
       const dashedBlock = location.hash.replace('#', '').replace('/', '');
-      return dashedBlock;
+      // Validate that the block actually exists in this superBlock
+      const blockExists = blocks.includes(dashedBlock);
+      if (blockExists) {
+        return dashedBlock;
+      }
     }
 
     if (isSignedIn) {
@@ -226,6 +242,22 @@ const SuperBlockIntroductionPage = (props: SuperBlockProps) => {
   };
 
   const initialExpandedBlock = getInitiallyExpandedBlock();
+
+  // Additional useEffect to handle scroll position after component updates
+  useEffect(() => {
+    if (location.hash) {
+      const element = document.getElementById(location.hash.replace('#', ''));
+      if (element) {
+        // Small delay to ensure DOM is fully rendered
+        setTimeout(() => {
+          const rect = element.getBoundingClientRect();
+          const absoluteElementTop = rect.top + window.pageYOffset;
+          const middle = absoluteElementTop - 40; // Account for the offset
+          window.scrollTo({ top: middle, behavior: 'auto' });
+        }, 50);
+      }
+    }
+  }, [location.hash, initialExpandedBlock]);
 
   const onCertificationDonationAlertClick = () => {
     callGA({
